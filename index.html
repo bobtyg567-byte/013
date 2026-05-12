@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>SheetSync — Live Google Sheets Data</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: linear-gradient(145deg, #f6f9fc 0%, #eef2f5 100%);
+      font-family: system-ui, 'Segoe UI', 'Inter', -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif;
+      padding: 2rem 1.5rem;
+      min-height: 100vh;
+      color: #1a2c3e;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    /* header section */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 1.2rem;
+      margin-bottom: 2.2rem;
+      border-bottom: 2px solid rgba(53, 122, 192, 0.2);
+      padding-bottom: 1.2rem;
+    }
+
+    .title-section h1 {
+      font-size: 2.1rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #1e4b6e, #2c7da0);
+      background-clip: text;
+      -webkit-background-clip: text;
+      color: transparent;
+      letter-spacing: -0.3px;
+    }
+
+    .title-section p {
+      color: #4a627a;
+      margin-top: 0.3rem;
+      font-weight: 450;
+    }
+
+    .stats-bar {
+      background: white;
+      border-radius: 60px;
+      padding: 0.6rem 1.3rem;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.02), 0 1px 2px rgba(0, 0, 0, 0.05);
+      display: flex;
+      gap: 1.5rem;
+      font-size: 0.9rem;
+      font-weight: 500;
+      backdrop-filter: blur(2px);
+    }
+
+    .stats-bar span:first-child {
+      color: #2c7da0;
+    }
+
+    .stats-bar span:last-child {
+      color: #2c7da0;
+      font-weight: 700;
+    }
+
+    /* live badge */
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: #e9f4f8;
+      padding: 0.25rem 1rem;
+      border-radius: 40px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #0b5e7e;
+    }
+
+    .live-dot {
+      width: 10px;
+      height: 10px;
+      background-color: #20b2aa;
+      border-radius: 50%;
+      display: inline-block;
+      animation: pulse 1.6s infinite;
+    }
+
+    @keyframes pulse {
+      0% { opacity: 0.4; transform: scale(0.8);}
+      100% { opacity: 1; transform: scale(1.2);}
+    }
+
+    /* controls */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2rem;
+      gap: 1rem;
+    }
+
+    .search-box {
+      position: relative;
+      flex: 1;
+      min-width: 220px;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 0.7rem 1rem 0.7rem 2.5rem;
+      border: 1px solid #cad6e3;
+      border-radius: 48px;
+      font-size: 0.9rem;
+      background: white;
+      transition: all 0.2s;
+      outline: none;
+    }
+
+    .search-box input:focus {
+      border-color: #2c7da0;
+      box-shadow: 0 0 0 3px rgba(44, 125, 160, 0.2);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #7f8c8d;
+      font-size: 1rem;
+      pointer-events: none;
+    }
+
+    .btn-refresh {
+      background: white;
+      border: 1px solid #cbdde9;
+      padding: 0.6rem 1.4rem;
+      border-radius: 40px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: 0.2s;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    }
+
+    .btn-refresh:hover {
+      background: #f0f6fa;
+      border-color: #2c7da0;
+      transform: scale(0.97);
+    }
+
+    /* card grid */
+    .data-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 1.6rem;
+      margin-top: 1rem;
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(0px);
+      border-radius: 28px;
+      padding: 1.4rem 1.2rem 1.2rem 1.2rem;
+      box-shadow: 0 12px 24px -12px rgba(0, 0, 0, 0.12), 0 2px 4px rgba(0, 0, 0, 0.02);
+      transition: all 0.25s ease;
+      border: 1px solid rgba(255,255,255,0.7);
+      cursor: default;
+    }
+
+    .card:hover {
+      transform: translateY(-5px);
+      background: white;
+      box-shadow: 0 24px 36px -16px rgba(0, 0, 0, 0.18);
+      border-color: #c3dfed;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 2px dashed #e2edf2;
+      padding-bottom: 0.6rem;
+      margin-bottom: 0.9rem;
+    }
+
+    .card-title {
+      font-weight: 700;
+      font-size: 1.2rem;
+      color: #1f5068;
+      letter-spacing: -0.2px;
+      word-break: break-word;
+    }
+
+    .row-badge {
+      font-size: 0.65rem;
+      background: #eef3f7;
+      padding: 0.2rem 0.6rem;
+      border-radius: 40px;
+      color: #2c7da0;
+    }
+
+    .field-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+    }
+
+    .field-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.85rem;
+      border-bottom: 1px dotted #ecf3f8;
+      padding-bottom: 5px;
+    }
+
+    .field-key {
+      font-weight: 600;
+      color: #3c657e;
+      text-transform: capitalize;
+      background: #f4f9fe;
+      padding: 0.1rem 0.5rem;
+      border-radius: 20px;
+      font-size: 0.75rem;
+    }
+
+    .field-value {
+      color: #1f3b4c;
+      word-break: break-word;
+      max-width: 65%;
+      text-align: right;
+      font-weight: 500;
+    }
+
+    .empty-state, .error-state {
+      text-align: center;
+      padding: 3rem;
+      background: #fff9ef;
+      border-radius: 2rem;
+      margin: 2rem 0;
+      border: 1px solid #fce4c2;
+    }
+
+    .error-state {
+      background: #fff4f0;
+      border-color: #ffcdb0;
+      color: #c2410c;
+    }
+
+    .loading-spinner {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      margin: 3rem;
+      font-size: 1rem;
+      color: #2c7da0;
+    }
+
+    .spinner {
+      width: 32px;
+      height: 32px;
+      border: 3px solid #cbdde9;
+      border-top: 3px solid #2c7da0;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg);}
+      100% { transform: rotate(360deg);}
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 3rem;
+      font-size: 0.75rem;
+      color: #6f8eaa;
+      border-top: 1px solid #d8e3ed;
+      padding-top: 1.5rem;
+    }
+
+    @media (max-width: 680px) {
+      body {
+        padding: 1rem;
+      }
+      .card {
+        padding: 1rem;
+      }
+      .field-value {
+        max-width: 55%;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="title-section">
+      <h1>📄 SheetSync <span class="live-badge"><span class="live-dot"></span> LIVE SHEETS</span></h1>
+      <p>Google Sheets data — automatically updated via SheetDB API</p>
+    </div>
+    <div class="stats-bar" id="statsBar">
+      <span>📊 rows loaded</span>
+      <span id="rowCount">0</span>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="search-box">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="searchInput" placeholder="Search in any field... (name, description, email, etc)">
+    </div>
+    <button class="btn-refresh" id="refreshBtn">🔄 Refresh data</button>
+  </div>
+
+  <div id="contentArea">
+    <div class="loading-spinner">
+      <div class="spinner"></div>
+      <span>Connecting to SheetDB & fetching live data...</span>
+    </div>
+  </div>
+  <footer>
+    ⚡ Powered by Google Sheets + SheetDB • Data refreshes from spreadsheet in real time
+  </footer>
+</div>
+
+<script>
+  // ---------- CONFIGURATION ----------
+  const API_URL = 'https://sheetdb.io/api/v1/aze92ll26mmmb';
+  const API_KEY = 'YOUR_API_KEY';    // 🔐 REPLACE WITH YOUR ACTUAL API KEY !!!
+
+  // DOM elements
+  const contentArea = document.getElementById('contentArea');
+  const searchInput = document.getElementById('searchInput');
+  const refreshBtn = document.getElementById('refreshBtn');
+  const rowCountSpan = document.getElementById('rowCount');
+
+  let masterData = [];      // store original rows
+  let isLoading = false;
+
+  // Helper: fetch data from SheetDB with Bearer token
+  async function fetchSheetData() {
+    try {
+      const headers = {
+        'Content-Type': 'application/json'
+      };
+      if (API_KEY && API_KEY !== 'YOUR_API_KEY') {
+        headers['Authorization'] = `Bearer ${API_KEY}`;
+      }
+
+      const response = await fetch(API_URL, {
+        method: 'GET',
+        headers: headers
+      });
+
+      if (!response.ok) {
+        let errorMsg = `HTTP ${response.status}`;
+        try {
+          const errorJson = await response.json();
+          errorMsg += ` - ${JSON.stringify(errorJson)}`;
+        } catch(e) { /* ignore */ }
+        throw new Error(`API responded with ${errorMsg}`);
+      }
+
+      const data = await response.json();
+      if (!Array.isArray(data)) {
+        throw new Error('Invalid response from SheetDB: expected array of rows');
+      }
+      return data;
+    } catch (err) {
+      console.error('Fetch error:', err);
+      throw err;
+    }
+  }
+
+  // Display cards based on search filter
+  function renderCards(filterText = '') {
+    const filterLower = filterText.trim().toLowerCase();
+    let filteredRows = masterData;
+
+    if (filterLower !== '') {
+      filteredRows = masterData.filter(row => {
+        // search across all fields of the row
+        return Object.values(row).some(value => {
+          if (value === null || value === undefined) return false;
+          return String(value).toLowerCase().includes(filterLower);
+        });
+      });
+    }
+
+    // update row counter
+    rowCountSpan.innerText = filteredRows.length;
+
+    if (filteredRows.length === 0) {
+      contentArea.innerHTML = `
+        <div class="empty-state">
+          🧩 No matching entries found. Try a different keyword or <strong>clear search</strong>.<br>
+          <small>💡 Your sheet has ${masterData.length} total row(s).</small>
+        </div>
+      `;
+      return;
+    }
+
+    // build elegant grid
+    const cardsHTML = filteredRows.map((row, idx) => {
+      // extract all fields except maybe internal
+      const entries = Object.entries(row).filter(([key]) => !key.startsWith('_'));
+      // build field list
+      const fieldItems = entries.map(([key, val]) => {
+        let displayVal = (val === null || val === undefined) ? '—' : String(val);
+        if (displayVal.length > 80) displayVal = displayVal.slice(0, 77) + '...';
+        return `
+          <div class="field-item">
+            <span class="field-key">${escapeHtml(key)}</span>
+            <span class="field-value">${escapeHtml(displayVal)}</span>
+          </div>
+        `;
+      }).join('');
+
+      // try to find a "title-like" field: name, title, id, etc.
+      let titleCandidate = row.name || row.title || row.id || row.email || `Row ${idx+1}`;
+      if (titleCandidate && typeof titleCandidate === 'string') titleCandidate = titleCandidate.slice(0, 38);
+
+      return `
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">✨ ${escapeHtml(String(titleCandidate))}</div>
+            <div class="row-badge">#${idx+1}</div>
+          </div>
+          <div class="field-list">
+            ${fieldItems}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    contentArea.innerHTML = `<div class="data-grid">${cardsHTML}</div>`;
+  }
+
+  // simple XSS protection
+  function escapeHtml(str) {
+    if (!str) return '';
+    return str.replace(/[&<>]/g, function(m) {
+      if (m === '&') return '&amp;';
+      if (m === '<') return '&lt;';
+      if (m === '>') return '&gt;';
+      return m;
+    }).replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, function(c) {
+      return c;
+    });
+  }
+
+  // main load routine
+  async function loadAndDisplay(showLoading = true) {
+    if (isLoading) return;
+    isLoading = true;
+
+    if (showLoading) {
+      contentArea.innerHTML = `
+        <div class="loading-spinner">
+          <div class="spinner"></div>
+          <span>Refreshing from Google Sheets API ...</span>
+        </div>
+      `;
+    }
+
+    try {
+      const newData = await fetchSheetData();
+      if (Array.isArray(newData)) {
+        masterData = newData;
+        // re-apply current search filter
+        const currentSearch = searchInput.value;
+        renderCards(currentSearch);
+      } else {
+        throw new Error('Data format error');
+      }
+    } catch (err) {
+      console.error(err);
+      contentArea.innerHTML = `
+        <div class="error-state">
+          ⚠️ Failed to load data from SheetDB.<br>
+          <strong>${escapeHtml(err.message)}</strong><br>
+          <small>🔑 Verify API endpoint / API key & ensure Google Sheet is public or accessible with key.</small>
+          <br><br>
+          <button class="btn-refresh" id="errorRetryBtn" style="margin-top: 12px;">🔄 Try again</button>
+        </div>
+      `;
+      const retryBtn = document.getElementById('errorRetryBtn');
+      if (retryBtn) retryBtn.addEventListener('click', () => loadAndDisplay(true));
+    } finally {
+      isLoading = false;
+    }
+  }
+
+  // debounce search
+  let debounceTimer;
+  function onSearchInput(e) {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+      renderCards(e.target.value);
+    }, 280);
+  }
+
+  // initial event listeners
+  function init() {
+    refreshBtn.addEventListener('click', () => loadAndDisplay(true));
+    searchInput.addEventListener('input', onSearchInput);
+    // initial fetch
+    loadAndDisplay(true);
+  }
+
+  // start everything
+  init();
+</script>
+</body>
+</html>
